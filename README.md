@@ -15,13 +15,26 @@ simulation-engine/   Rust -> Wasm simulation core (WasmEdge / WASI)
 client-bridge/       Minimal HTML/JS client that consumes the binary WebSocket stream
 ```
 
+## Architecture (as built)
+
+```mermaid
+flowchart LR
+    subgraph Phone["Galaxy A32 5G — Termux, no root"]
+        WasmEdge["WasmEdge 0.17.1"] --> Core["Rust core compiled to Wasm<br/>single-agent sim, 16ms tick"]
+    end
+    Core -- "binary WebSocket<br/>20-byte #[repr(C)] struct, bytemuck" --> Client["HTML/JS client<br/>DataView readout"]
+    Core -. "inbound WS fails on Android WasmEdge build<br/>→ producer model: phone pushes outbound (Session 3 test)" -.-> Gateway["Lab PC / Raspberry Pi gateway<br/>(Tier 2, designed)"]
+```
+
+For presenting this project, see [TALKING_POINTS.md](TALKING_POINTS.md).
+
 ## Architecture tiers
 
 1. **Tier 1 — Autonomous Observer:** a single phone runs the simulation locally and streams to a laptop/simulator.
 2. **Tier 2 — Local Mesh:** 3–5 phones on an air-gapped Wi-Fi subnet, gatewayed through a Raspberry Pi.
 3. **Tier 3 — Distributed Solar Hive:** a fully off-grid array, wired Ethernet + 12V LiFePO4/solar power, orchestrated with K3s.
 
-See ARCHITECTURE.md §3 for details on each tier and §4 for the full stack decision matrix (Wasm vs. Docker, Rust vs. Go, K3s vs. K8s, WebSockets+FlatBuffers vs. REST+JSON, React Native/Expo for the client).
+See ARCHITECTURE.md §3 for details on each tier and §4 for the full stack decision matrix (Wasm vs. Docker, Rust vs. Go, K3s vs. K8s, WebSockets + raw binary vs. REST+JSON, and the planned React Native/Expo client). **Status key: Tier 1 is partially built; Tiers 2–3, real camera CV, flocking, and the React Native client are designed only, not built.**
 
 ## Status
 
