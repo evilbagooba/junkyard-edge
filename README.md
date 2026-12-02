@@ -20,10 +20,10 @@ client-bridge/       Minimal HTML/JS client that consumes the binary WebSocket s
 ```mermaid
 flowchart LR
     subgraph Phone["Galaxy A32 5G — Termux, no root"]
-        WasmEdge["WasmEdge 0.17.1"] --> Core["Rust core compiled to Wasm<br/>single-agent sim, 16ms tick"]
+        WasmEdge["WasmEdge 0.18.1"] --> Core["Rust core compiled to Wasm<br/>single-agent sim, 16ms tick"]
     end
     Core -- "binary WebSocket<br/>20-byte #[repr(C)] struct, bytemuck" --> Client["HTML/JS client<br/>DataView readout"]
-    Core -. "inbound WS fails on Android WasmEdge build<br/>→ producer model: phone pushes outbound (Session 3 test)" -.-> Gateway["Lab PC / Raspberry Pi gateway<br/>(Tier 2, designed)"]
+    Core -. "inbound WS fails on Android WasmEdge build<br/>→ producer model: phone pushes outbound (Sessions 3–3b, validated)" -.-> Gateway["Lab PC / Raspberry Pi gateway<br/>(Tier 2, designed)"]
 ```
 
 For presenting this project, see [TALKING_POINTS.md](TALKING_POINTS.md).
@@ -40,7 +40,9 @@ See ARCHITECTURE.md §3 for details on each tier and §4 for the full stack deci
 
 - Rust → Wasm build pipeline working locally (`wasm32-wasip1` target, `wasmedge` runner configured via `.cargo/config.toml`). See [Session1.md](docs/Session1.md) for the dev environment setup (Neovim/rust-analyzer) and the Tokio single-threaded/WASI constraints that had to be worked around.
 - First successful on-device execution: WasmEdge running natively under Termux on a Samsung Galaxy A32 5G, no root required.
-- Known constraint: the Android build of WasmEdge doesn't currently accept **inbound** WebSocket connections (socket-handling gap in that runtime build). The architecture already treats phones as telemetry *producers* rather than listeners, so this pushes the design toward that model earlier than planned — a laptop or Raspberry Pi (the Tier 2 gateway) does the listening/serving instead. Next validation step: confirm outbound connections succeed from the same binary. Full debugging log in [Session2.md](docs/Session2.md).
+- Known constraint: the Android build of WasmEdge doesn't currently accept **inbound** WebSocket connections (socket-handling gap in that runtime build). The architecture already treats phones as telemetry *producers* rather than listeners, so this pushes the design toward that model earlier than planned — a laptop or Raspberry Pi (the Tier 2 gateway) does the listening/serving instead. Full debugging log in [Session2.md](docs/Session2.md).
+- Outbound validated end to end (Sessions 3–3b): a hand-written Rust client on the phone completes the WebSocket handshake with no WS library, and its first hand-built, masked binary frame — the same 20-byte `Agent` struct — was decoded field-perfect by the gateway, over the lab LAN and over Tailscale. See [Session3.md](docs/Session3.md) and [Session3b.md](docs/Session3b.md).
+- Second Android runtime gap found in Session 3b: on WasmEdge 0.17.1, a clock-only `poll_oneoff` wait (any sleep) never wakes on Android, though the identical binary and runtime version work on desktop. Isolated to a six-line reproducer, filed upstream, and verified fixed in 0.18.1; the phone now runs 0.18.1. Details in [Session3b.md](docs/Session3b.md).
 - The synthetic flocking/herding simulation currently in `simulation-engine/` is a stand-in used to validate the Rust/Wasm/WasmEdge/WebSocket pipeline first. Real on-device computer vision (replacing the simulation as the source of streamed coordinates) is the target, not yet built — see ARCHITECTURE.md §1 and its open camera-privacy questions in §5 before that lands.
 
 ## Development
