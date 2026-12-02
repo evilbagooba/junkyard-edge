@@ -8,7 +8,7 @@ _One rule for using this project in interviews: describe Tier 1 as built, Tiers 
 
 ## What's built vs. designed (say this before they ask)
 
-- **Built:** Rust→Wasm (`wasm32-wasip1`) pipeline; WasmEdge running natively on a Galaxy A32 5G under Termux; binary WebSocket streaming (desktop-verified handshake); HTML/JS client reading the stream with `DataView` and rendering it on Canvas.
+- **Built:** Rust→Wasm (`wasm32-wasip1`) pipeline; WasmEdge running natively on a Galaxy A32 5G under Termux; binary WebSocket streaming (desktop-verified handshake); HTML/JS client reading the stream with `DataView` and displaying the agent readout.
 - **Found, not fixed:** inbound WebSocket connections hang on the Android WasmEdge build (Session2). Outbound test is Session 3.
 - **Designed only:** multi-agent flocking, real camera CV (with the privacy constraints in ARCHITECTURE.md §5), Tier 2 Pi gateway / mesh, Tier 3 solar + K3s, React Native client.
 

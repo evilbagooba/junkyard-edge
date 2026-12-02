@@ -22,7 +22,7 @@ flowchart LR
     subgraph Phone["Galaxy A32 5G — Termux, no root"]
         WasmEdge["WasmEdge 0.17.1"] --> Core["Rust core compiled to Wasm<br/>single-agent sim, 16ms tick"]
     end
-    Core -- "binary WebSocket<br/>20-byte #[repr(C)] struct, bytemuck" --> Client["HTML/JS client<br/>DataView + Canvas"]
+    Core -- "binary WebSocket<br/>20-byte #[repr(C)] struct, bytemuck" --> Client["HTML/JS client<br/>DataView readout"]
     Core -. "inbound WS fails on Android WasmEdge build<br/>→ producer model: phone pushes outbound (Session 3 test)" -.-> Gateway["Lab PC / Raspberry Pi gateway<br/>(Tier 2, designed)"]
 ```
 

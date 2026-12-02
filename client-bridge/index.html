@@ -1,84 +1,48 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <title>Junkyard Edge — Live Telemetry</title>
+    <title>Edge Node Client</title>
     <style>
-      body { font-family: monospace; background: #121212; color: #d6ffd6; padding: 20px; }
-      canvas { background: #0a0f0a; border: 1px solid #2a4d2a; display: block; margin: 12px 0; }
-      input, button { font-family: monospace; padding: 4px 8px; }
-      #status { color: #00ff00; }
-      #readout { white-space: pre; color: #9fd69f; }
+      body {
+        font-family: monospace;
+        background: #121212;
+        color: #00ff00;
+        padding: 20px;
+      }
     </style>
   </head>
   <body>
-    <h2>Junkyard Edge — Live Telemetry Stream</h2>
-    <div>
-      Host: <input id="host" size="18" />
-      Port: <input id="port" size="6" value="8080" />
-      <button id="connect">Connect</button>
-      <span id="status">Not connected</span>
-    </div>
-    <!-- Simulation world is 0..100 on both axes (see simulation-engine/main.rs) -->
-    <canvas id="view" width="500" height="500"></canvas>
-    <div id="readout">Waiting for connection...</div>
+    <h2>Live Telemetry Stream</h2>
+    <div id="output">Waiting for connection...</div>
 
     <script>
-      // Host is configurable: ?host=192.168.11.3 in the URL, the input box,
-      // or the page's own hostname when served over HTTP. No hardcoded IP.
-      const params = new URLSearchParams(location.search);
-      const hostInput = document.getElementById("host");
-      hostInput.value = params.get("host") || location.hostname || "127.0.0.1";
-      document.getElementById("port").value = params.get("port") || "8080";
+      // 1. Connect to the WasmEdge server
+      const ws = new WebSocket("ws://192.168.11.3:8080/stream");
 
-      const canvas = document.getElementById("view");
-      const ctx = canvas.getContext("2d");
-      const readout = document.getElementById("readout");
-      const status = document.getElementById("status");
-      const trail = [];
-      let ws = null;
+      // 2. CRITICAL: Tell the WebSocket we want raw memory, not strings
+      ws.binaryType = "arraybuffer";
 
-      function draw(x, y) {
-        const px = (x / 100) * canvas.width;
-        const py = (y / 100) * canvas.height;
-        trail.push([px, py]);
-        if (trail.length > 120) trail.shift();
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        ctx.strokeStyle = "rgba(0,255,0,0.15)";
-        for (let g = 0; g <= 100; g += 25) {
-          ctx.beginPath(); ctx.moveTo((g / 100) * canvas.width, 0); ctx.lineTo((g / 100) * canvas.width, canvas.height); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(0, (g / 100) * canvas.height); ctx.lineTo(canvas.width, (g / 100) * canvas.height); ctx.stroke();
-        }
-        ctx.strokeStyle = "rgba(0,255,0,0.5)";
-        ctx.beginPath();
-        trail.forEach(([tx, ty], i) => (i === 0 ? ctx.moveTo(tx, ty) : ctx.lineTo(tx, ty)));
-        ctx.stroke();
-        ctx.fillStyle = "#00ff00";
-        ctx.beginPath(); ctx.arc(px, py, 7, 0, Math.PI * 2); ctx.fill();
-      }
+      const output = document.getElementById("output");
 
-      function connect() {
-        if (ws) ws.close();
-        const url = `ws://${hostInput.value}:${document.getElementById("port").value}/stream`;
-        ws = new WebSocket(url);
-        ws.binaryType = "arraybuffer"; // raw memory, not strings
-        ws.onopen = () => (status.innerText = `Connected: ${url}`);
-        ws.onclose = () => (status.innerText = "Connection lost.");
-        ws.onerror = () => (status.innerText = `Error connecting to ${url}`);
-        ws.onmessage = (event) => {
-          // 20-byte #[repr(C)] struct, little-endian (see Session1.md)
-          const view = new DataView(event.data);
-          const id = view.getUint32(0, true);
-          const x = view.getFloat32(4, true);
-          const y = view.getFloat32(8, true);
-          const vx = view.getFloat32(12, true);
-          const vy = view.getFloat32(16, true);
-          draw(x, y);
-          readout.innerText = `Agent [${id}]  X: ${x.toFixed(2)}  Y: ${y.toFixed(2)}  Vx: ${vx.toFixed(2)}  Vy: ${vy.toFixed(2)}`;
-        };
-      }
-      document.getElementById("connect").onclick = connect;
-      connect(); // auto-connect on load, same as before
+      ws.onmessage = (event) => {
+        const buffer = event.data;
+
+        // 3. Wrap our typecasting lens around the raw bytes
+        const view = new DataView(buffer);
+
+        // 4. Read the exact memory offsets based on our 20-byte Rust struct
+        // The 'true' flag tells JS to use Little-Endian byte order, which Rust defaults to
+        const id = view.getUint32(0, true);
+        const x = view.getFloat32(4, true);
+        const y = view.getFloat32(8, true);
+        const vx = view.getFloat32(12, true);
+        const vy = view.getFloat32(16, true);
+
+        output.innerText = `Agent [${id}] \nX:  ${x.toFixed(2)} \nY:  ${y.toFixed(2)}\nVx: ${vx.toFixed(2)}\nVy: ${vy.toFixed(2)}`;
+      };
+
+      ws.onopen = () => (output.innerText = "Connected to Edge Node...");
+      ws.onclose = () => (output.innerText = "Connection lost.");
     </script>
   </body>
 </html>
