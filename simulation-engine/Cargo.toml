@@ -16,3 +16,7 @@ path = "main.rs"
 [[bin]]
 name = "handshake-test"
 path = "outboundHS.rs"
+
+[[bin]]
+name = "ws-agent"
+path = "outboundAgent.rs"
