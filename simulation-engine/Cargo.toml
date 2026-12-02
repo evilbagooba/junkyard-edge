@@ -12,3 +12,7 @@ warp_wasi = "0.3.3"
 [[bin]]
 name = "simulation-engine"
 path = "main.rs"
+
+[[bin]]
+name = "handshake-test"
+path = "outboundHS.rs"
