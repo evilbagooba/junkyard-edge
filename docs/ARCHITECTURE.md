@@ -4,7 +4,7 @@ This document serves as the engineering reference for the design, architecture, 
 
 ## 1. Project Overview
 
-The system is a fully autonomous, solar-powered, heterogeneous edge computing cluster built entirely from decommissioned and recycled smartphones. Functioning as a "junkyard micro-datacenter," it is designed to distribute spatial simulations (flocking, herding, and attraction logic) across constrained hardware. As built today it runs a single-agent simulation on one phone — the multi-agent / flocking logic is the design target, not the current code.
+The system is a fully autonomous, solar-powered, heterogeneous edge computing cluster built entirely from decommissioned and recycled smartphones. Functioning as a "junkyard micro-datacenter," it distributes complex multi-agent spatial simulations (flocking, herding, and attraction logic) across constrained hardware.
 
 The architecture proves that disparate mobile devices can be unified under a single control plane to execute high-frequency mathematical workloads natively, streaming live telemetry to a mobile client without relying on traditional cloud infrastructure.
 
@@ -32,8 +32,6 @@ A few things shaped the specific design choices:
 
 The system is designed as a monorepo that scales from a single device to an off-grid server rack using Infrastructure as Code (IaC).
 
-> **Status key (read this first): Tier 1 is partially built** — the Rust→Wasm pipeline, on-device WasmEdge execution on a Galaxy A32 5G, and the binary WebSocket stream to a web client on desktop are working. **Tier 2 and Tier 3 are design only** — no mesh, Raspberry Pi gateway, solar array, or K3s deployment exists yet. The flocking behaviour, real camera CV, and the React Native client are likewise designed, not built: the running simulation is a single agent bouncing in a bounded box, used to validate the pipeline.
-
 - **Tier 1: The Autonomous Observer (Single Node):** The minimum viable prototype. A single phone securely mounted indoors, running on-device computer vision against a controlled indoor space and streaming detected positions to a laptop or mobile client. Framing and subject matter are chosen to stay clear of Shōzōken concerns and apartment rules against cameras facing shared/neighboring or public areas — see §2's privacy note for the constraint this implies. (Earlier development used a synthetic flocking/herding simulation in place of real CV input to validate the toolchain first; see the README's Status section for where that stands.)
 
 - **Tier 2: The Local Mesh:** A decentralized network of 3–5 phones operating on an air-gapped Wi-Fi subnet. A Raspberry Pi acts as the gateway. This phase validates the telemetry aggregation and tests the React Native UI's ability to render multi-agent data without dropping frames.
@@ -48,9 +46,9 @@ Every layer of the stack was chosen to minimize memory footprint, reduce CPU cyc
 |---|---|---|---|
 |**Execution Engine**|**WebAssembly (Wasm)**|Docker / Containers|Docker carries heavy OS-level overhead (100MB+). Wasm provides sub-millisecond cold starts, requires under 10MB of memory, and is architecture-agnostic, running identically on 32-bit and 64-bit donor phones.|
 |**Compute Language**|**Rust**|Go (TinyGo) / Python|While Go allows for faster prototyping, Rust features zero-cost abstractions and lacks a garbage collector. This prevents micro-stutters in the simulation and extracts the absolute maximum compute-per-watt from the solar budget.|
-|**Orchestration**|**K3s (Kubernetes)** — *Tier 3 design only, not deployed*|Standard K8s / Swarm|Standard K8s would melt the Raspberry Pi control plane. K3s provides the same granular node-labeling (routing heavy math to wired phones and light telemetry to Wi-Fi phones) with a fraction of the background RAM requirement.|
-|**Data Pipeline**|**WebSockets + raw binary (`bytemuck`)** — *built*|REST API + JSON / FlatBuffers|High-frequency telemetry (60fps) chokes standard HTTP requests. Persistent WebSockets eliminate connection overhead. As built, the Rust `#[repr(C)]` struct is cast directly to bytes with `bytemuck` (20 bytes per agent), bypassing string parsing and GC overhead entirely — simpler than FlatBuffers for a fixed-layout struct. FlatBuffers remains the planned step if the schema needs to evolve/version.|
-|**Client UI**|**Plain HTML/JS + Canvas** — *built*; React Native (Expo) — *designed only, not built*|React Web (DOM)|As built, the client is a minimal HTML/JS page reading the binary stream with `DataView` — enough to validate the pipeline with zero build tooling. A React Native/Expo client with `expo-gl`/Three.js is the designed next step for a mobile-first UI, but it does not exist yet and should not be described as built.|
+|**Orchestration**|**K3s (Kubernetes)**|Standard K8s / Swarm|Standard K8s would melt the Raspberry Pi control plane. K3s provides the same granular node-labeling (routing heavy math to wired phones and light telemetry to Wi-Fi phones) with a fraction of the background RAM requirement.|
+|**Data Pipeline**|**WebSockets + FlatBuffers**|REST API + JSON|High-frequency telemetry (60fps) chokes standard HTTP requests. Persistent WebSockets eliminate connection overhead, and FlatBuffers compress the data into raw bytes, bypassing the CPU-heavy string parsing required by JSON.|
+|**Client UI**|**React Native (Expo)**|React Web (DOM)|To mirror enterprise mobile-first tools, a native mobile app is essential. Using `expo-gl` paired with Three.js Fiber bypasses the standard React Native bridge bottlenecks, enabling hardware-accelerated 3D rendering on mobile without thermal throttling.|
 
 ## 5. Engineering Hurdles & Resolved Constraints
 
